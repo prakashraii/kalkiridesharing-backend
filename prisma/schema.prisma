@@ -1,0 +1,262 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AccountStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+enum RideStatus {
+  CANCELLED
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum VehicleStatus {
+  AVAILABLE
+  RENTED
+  MAINTENANCE
+  UNAVAILABLE
+}
+
+enum FoodOrderStatus {
+  IN_PROGRESS
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentMethod {
+  CASH
+  WALLET
+  CARD
+  ONLINE
+}
+
+enum WalletOwnerType {
+  USER
+  DRIVER
+  RESTAURANT
+}
+
+enum TransactionType {
+  CREDIT
+  DEBIT
+}
+
+enum TransactionStatus {
+  PENDING
+  COMPLETED
+  FAILED
+}
+
+enum LocationActivity {
+  IDLE
+  ACTIVE_RIDE
+  FOOD_DELIVERY
+}
+
+enum AlertSeverity {
+  INFO
+  WARNING
+  ERROR
+}
+
+model Admin {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model User {
+  id         String        @id @default(cuid())
+  publicId   String        @unique
+  name       String
+  phone      String
+  email      String?
+  avatarUrl  String?
+  status     AccountStatus @default(ACTIVE)
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+  rides      Ride[]
+  foodOrders FoodOrder[]
+  wallet     Wallet?
+
+  @@index([status])
+  @@index([phone])
+}
+
+model Driver {
+  id          String          @id @default(cuid())
+  publicId    String          @unique
+  name        String
+  phone       String
+  email       String?
+  avatarUrl   String?
+  vehicleType String
+  status      AccountStatus   @default(ACTIVE)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  rides       Ride[]
+  deliveries  FoodOrder[]
+  vehicles    RentalVehicle[]
+  wallet      Wallet?
+  location    DriverLocation?
+
+  @@index([status])
+  @@index([phone])
+}
+
+model Ride {
+  id        String     @id @default(cuid())
+  publicId  String     @unique
+  riderId   String
+  rider     User       @relation(fields: [riderId], references: [id])
+  driverId  String?
+  driver    Driver?    @relation(fields: [driverId], references: [id])
+  pickup    String
+  dropoff   String
+  fareCents Int
+  currency  String     @default("NPR")
+  status    RideStatus @default(SCHEDULED)
+  startedAt DateTime?
+  endedAt   DateTime?
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@index([status])
+  @@index([createdAt])
+}
+
+model RentalVehicle {
+  id        String          @id @default(cuid())
+  publicId  String          @unique
+  name      String
+  type      String
+  ownerName String
+  ownerId   String?
+  owner     Driver?         @relation(fields: [ownerId], references: [id])
+  regNumber String          @unique
+  rateCents Int
+  currency  String          @default("NPR")
+  status    VehicleStatus   @default(AVAILABLE)
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+  bookings  RentalBooking[]
+
+  @@index([status])
+}
+
+model RentalBooking {
+  id         String        @id @default(cuid())
+  vehicleId  String
+  vehicle    RentalVehicle @relation(fields: [vehicleId], references: [id])
+  renterName String
+  fareCents  Int
+  currency   String        @default("NPR")
+  startedAt  DateTime
+  endedAt    DateTime?
+  createdAt  DateTime      @default(now())
+}
+
+model Restaurant {
+  id            String        @id @default(cuid())
+  name          String
+  location      String
+  menuItemCount Int           @default(0)
+  status        AccountStatus @default(ACTIVE)
+  joinedAt      DateTime      @default(now())
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  orders        FoodOrder[]
+  wallet        Wallet?
+
+  @@index([status])
+}
+
+model FoodOrder {
+  id            String          @id @default(cuid())
+  publicId      String          @unique
+  customerId    String
+  customer      User            @relation(fields: [customerId], references: [id])
+  restaurantId  String
+  restaurant    Restaurant      @relation(fields: [restaurantId], references: [id])
+  driverId      String?
+  driver        Driver?         @relation(fields: [driverId], references: [id])
+  itemCount     Int
+  totalCents    Int
+  currency      String          @default("NPR")
+  paymentMethod PaymentMethod   @default(CASH)
+  status        FoodOrderStatus @default(IN_PROGRESS)
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  @@index([status])
+  @@index([createdAt])
+}
+
+model Wallet {
+  id           String              @id @default(cuid())
+  ownerType    WalletOwnerType
+  userId       String?             @unique
+  user         User?               @relation(fields: [userId], references: [id])
+  driverId     String?             @unique
+  driver       Driver?             @relation(fields: [driverId], references: [id])
+  restaurantId String?             @unique
+  restaurant   Restaurant?         @relation(fields: [restaurantId], references: [id])
+  balanceCents Int                 @default(0)
+  currency     String              @default("NPR")
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+  transactions WalletTransaction[]
+}
+
+model WalletTransaction {
+  id          String            @id @default(cuid())
+  walletId    String
+  wallet      Wallet            @relation(fields: [walletId], references: [id])
+  type        TransactionType
+  amountCents Int
+  currency    String            @default("NPR")
+  reference   String?
+  status      TransactionStatus @default(COMPLETED)
+  createdAt   DateTime          @default(now())
+
+  @@index([createdAt])
+  @@index([status])
+}
+
+model Alert {
+  id        String        @id @default(cuid())
+  message   String
+  severity  AlertSeverity @default(WARNING)
+  createdAt DateTime      @default(now())
+}
+
+model DriverLocation {
+  id       String           @id @default(cuid())
+  driverId String           @unique
+  driver   Driver           @relation(fields: [driverId], references: [id])
+  lat      Float
+  lng      Float
+  label    String?
+  activity LocationActivity @default(IDLE)
+  updatedAt DateTime        @updatedAt
+}
+
+model Subscription {
+  id        String   @id @default(cuid())
+  planName  String
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
