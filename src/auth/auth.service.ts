@@ -1,11 +1,19 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
+import { Prisma } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import type { Response } from 'express';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
 import { LoginDto } from './dto/login.dto';
+import { UpdateProfileDto } from './dto/update-profile.dto';
+import { ChangePasswordDto } from './dto/change-password.dto';
 import { randomUUID } from 'crypto';
 
 @Injectable()
@@ -36,6 +44,54 @@ export class AuthService {
     });
     if (!admin) throw new UnauthorizedException();
     return admin;
+  }
+
+  async updateProfile(adminId: string, dto: UpdateProfileDto, res: Response) {
+    const admin = await this.prisma.admin.findUnique({ where: { id: adminId } });
+    if (!admin) throw new UnauthorizedException();
+
+    const name = dto.name.trim();
+    const email = dto.email.trim();
+    const emailChanged = email !== admin.email;
+
+    if (emailChanged) {
+      const taken = await this.prisma.admin.findUnique({ where: { email } });
+      if (taken) throw new ConflictException('Email is already in use');
+    }
+
+    try {
+      const updated = await this.prisma.admin.update({
+        where: { id: adminId },
+        data: { name, email },
+        select: { id: true, email: true, name: true },
+      });
+      if (emailChanged) {
+        await this.issueTokens(updated.id, updated.email, res);
+      }
+      return updated;
+    } catch (err) {
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+        throw new ConflictException('Email is already in use');
+      }
+      throw err;
+    }
+  }
+
+  async changePassword(adminId: string, dto: ChangePasswordDto) {
+    const admin = await this.prisma.admin.findUnique({ where: { id: adminId } });
+    if (!admin) throw new UnauthorizedException();
+
+    const matches = await bcrypt.compare(dto.currentPassword, admin.passwordHash);
+    if (!matches) {
+      throw new BadRequestException('Current password is incorrect');
+    }
+
+    const passwordHash = await bcrypt.hash(dto.newPassword, 10);
+    await this.prisma.admin.update({
+      where: { id: adminId },
+      data: { passwordHash },
+    });
+    return { success: true };
   }
 
   async refresh(refreshToken: string | undefined, res: Response) {
