@@ -33,6 +33,18 @@ enum FoodOrderStatus {
   CANCELLED
 }
 
+enum BookStatus {
+  AVAILABLE
+  OUT_OF_STOCK
+  INACTIVE
+}
+
+enum BookOrderStatus {
+  IN_PROGRESS
+  DELIVERED
+  CANCELLED
+}
+
 enum PaymentMethod {
   CASH
   WALLET
@@ -90,6 +102,7 @@ model User {
   updatedAt  DateTime      @updatedAt
   rides      Ride[]
   foodOrders FoodOrder[]
+  bookOrders BookOrder[]
   wallet     Wallet?
 
   @@index([status])
@@ -97,21 +110,22 @@ model User {
 }
 
 model Driver {
-  id          String          @id @default(cuid())
-  publicId    String          @unique
-  name        String
-  phone       String
-  email       String?
-  avatarUrl   String?
-  vehicleType String
-  status      AccountStatus   @default(ACTIVE)
-  createdAt   DateTime        @default(now())
-  updatedAt   DateTime        @updatedAt
-  rides       Ride[]
-  deliveries  FoodOrder[]
-  vehicles    RentalVehicle[]
-  wallet      Wallet?
-  location    DriverLocation?
+  id             String          @id @default(cuid())
+  publicId       String          @unique
+  name           String
+  phone          String
+  email          String?
+  avatarUrl      String?
+  vehicleType    String
+  status         AccountStatus   @default(ACTIVE)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  rides          Ride[]
+  deliveries     FoodOrder[]
+  bookDeliveries BookOrder[]
+  vehicles       RentalVehicle[]
+  wallet         Wallet?
+  location       DriverLocation?
 
   @@index([status])
   @@index([phone])
@@ -167,6 +181,45 @@ model RentalBooking {
   startedAt  DateTime
   endedAt    DateTime?
   createdAt  DateTime      @default(now())
+}
+
+model Book {
+  id         String     @id @default(cuid())
+  publicId   String     @unique
+  title      String
+  author     String
+  category   String
+  priceCents Int
+  currency   String     @default("NPR")
+  stock      Int        @default(0)
+  status     BookStatus @default(AVAILABLE)
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+  orders     BookOrder[]
+
+  @@index([status])
+  @@index([title])
+}
+
+model BookOrder {
+  id            String          @id @default(cuid())
+  publicId      String          @unique
+  customerId    String
+  customer      User            @relation(fields: [customerId], references: [id])
+  bookId        String
+  book          Book            @relation(fields: [bookId], references: [id])
+  driverId      String?
+  driver        Driver?         @relation(fields: [driverId], references: [id])
+  quantity      Int
+  totalCents    Int
+  currency      String          @default("NPR")
+  paymentMethod PaymentMethod   @default(CASH)
+  status        BookOrderStatus @default(IN_PROGRESS)
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  @@index([status])
+  @@index([createdAt])
 }
 
 model Restaurant {

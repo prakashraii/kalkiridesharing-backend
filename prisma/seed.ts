@@ -1,4 +1,4 @@
-import { PrismaClient, AccountStatus, RideStatus, VehicleStatus, FoodOrderStatus, PaymentMethod, WalletOwnerType, TransactionType, LocationActivity, AlertSeverity } from '@prisma/client';
+import { PrismaClient, AccountStatus, RideStatus, VehicleStatus, FoodOrderStatus, BookStatus, BookOrderStatus, PaymentMethod, WalletOwnerType, TransactionType, LocationActivity, AlertSeverity } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 
 const prisma = new PrismaClient();
@@ -7,6 +7,8 @@ async function main() {
   await prisma.walletTransaction.deleteMany();
   await prisma.wallet.deleteMany();
   await prisma.rentalBooking.deleteMany();
+  await prisma.bookOrder.deleteMany();
+  await prisma.book.deleteMany();
   await prisma.foodOrder.deleteMany();
   await prisma.ride.deleteMany();
   await prisma.driverLocation.deleteMany();
@@ -233,12 +235,67 @@ async function main() {
     ),
   );
 
+  const payments: PaymentMethod[] = [PaymentMethod.CASH, PaymentMethod.WALLET, PaymentMethod.ONLINE, PaymentMethod.CARD];
+
+  const books = await Promise.all(
+    [
+      { publicId: 'B-1001', title: 'Palpasa Cafe', author: 'Narayan Wagle', category: 'Fiction', price: 65000, stock: 24, status: BookStatus.AVAILABLE },
+      { publicId: 'B-1002', title: 'Karnali Blues', author: 'Buddhisagar', category: 'Fiction', price: 72000, stock: 18, status: BookStatus.AVAILABLE },
+      { publicId: 'B-1003', title: 'Seto Dharti', author: 'Amar Neupane', category: 'Fiction', price: 58000, stock: 12, status: BookStatus.AVAILABLE },
+      { publicId: 'B-1004', title: 'Jiwan Kada Ki Phool', author: 'Jhamak Ghimire', category: 'Biography', price: 54000, stock: 0, status: BookStatus.OUT_OF_STOCK },
+      { publicId: 'B-1005', title: 'Muna Madan', author: 'Laxmi Prasad Devkota', category: 'Poetry', price: 25000, stock: 40, status: BookStatus.AVAILABLE },
+      { publicId: 'B-1006', title: 'Nepal: A History', author: 'John Whelpton', category: 'History', price: 98000, stock: 7, status: BookStatus.AVAILABLE },
+      { publicId: 'B-1007', title: 'The God of Small Things', author: 'Arundhati Roy', category: 'Fiction', price: 89000, stock: 9, status: BookStatus.AVAILABLE },
+      { publicId: 'B-1008', title: 'Grade 10 Science', author: 'CDC Nepal', category: 'Education', price: 45000, stock: 55, status: BookStatus.AVAILABLE },
+      { publicId: 'B-1009', title: "Harry Potter and the Philosopher's Stone", author: 'J.K. Rowling', category: "Children's", price: 120000, stock: 15, status: BookStatus.AVAILABLE },
+      { publicId: 'B-1010', title: 'Sapiens', author: 'Yuval Noah Harari', category: 'Non-fiction', price: 135000, stock: 6, status: BookStatus.AVAILABLE },
+      { publicId: 'B-1011', title: 'Madan Puraskar Stories', author: 'Various', category: 'Fiction', price: 40000, stock: 0, status: BookStatus.INACTIVE },
+      { publicId: 'B-1012', title: 'Python for Beginners', author: 'Kiran Sharma', category: 'Technology', price: 85000, stock: 11, status: BookStatus.AVAILABLE },
+    ].map((b) =>
+      prisma.book.create({
+        data: {
+          publicId: b.publicId,
+          title: b.title,
+          author: b.author,
+          category: b.category,
+          priceCents: b.price,
+          stock: b.stock,
+          status: b.status,
+        },
+      }),
+    ),
+  );
+
+  const bookOrderStatuses: BookOrderStatus[] = [
+    BookOrderStatus.DELIVERED,
+    BookOrderStatus.IN_PROGRESS,
+    BookOrderStatus.CANCELLED,
+  ];
+
+  for (let i = 0; i < 18; i++) {
+    const book = books[i % books.length];
+    const quantity = 1 + (i % 3);
+    const createdAt = new Date(now.getTime() - (i % 16) * 60 * 60 * 1000);
+    await prisma.bookOrder.create({
+      data: {
+        publicId: `BO-${1234 + i}`,
+        customerId: users[i % users.length].id,
+        bookId: book.id,
+        driverId: drivers[i % drivers.length].id,
+        quantity,
+        totalCents: book.priceCents * quantity,
+        paymentMethod: payments[i % payments.length],
+        status: bookOrderStatuses[i % 3],
+        createdAt,
+      },
+    });
+  }
+
   const orderStatuses: FoodOrderStatus[] = [
     FoodOrderStatus.DELIVERED,
     FoodOrderStatus.IN_PROGRESS,
     FoodOrderStatus.CANCELLED,
   ];
-  const payments: PaymentMethod[] = [PaymentMethod.CASH, PaymentMethod.WALLET, PaymentMethod.ONLINE, PaymentMethod.CARD];
 
   for (let i = 0; i < 36; i++) {
     const createdAt = new Date(now.getTime() - (i % 20) * 60 * 60 * 1000);

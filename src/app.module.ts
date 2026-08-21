@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { AuthModule } from './auth/auth.module';
+import { BooksModule } from './books/books.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { DriversModule } from './drivers/drivers.module';
 import { FoodModule } from './food/food.module';
@@ -21,6 +22,7 @@ import { WalletModule } from './wallet/wallet.module';
     PrismaModule,
     RedisModule,
     AuthModule,
+    BooksModule,
     DashboardModule,
     UsersModule,
     DriversModule,
