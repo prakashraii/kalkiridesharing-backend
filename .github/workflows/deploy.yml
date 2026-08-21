@@ -60,6 +60,8 @@ jobs:
     permissions:
       contents: read
       packages: read
+    env:
+      DEPLOY_PATH: ${{ secrets.DEPLOY_PATH_BACKEND || '/var/www/kalki-backend' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -93,9 +95,9 @@ jobs:
           chmod 600 ~/.ssh/config
 
       - name: Sync compose + deploy helpers
-        env:
-          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH_BACKEND }}
         run: |
+          set -euo pipefail
+          : "${DEPLOY_PATH:?DEPLOY_PATH_BACKEND secret is empty}"
           ssh kalki "mkdir -p '${DEPLOY_PATH}/deploy/nginx' '${DEPLOY_PATH}/prisma/migrations' && \
             if sudo -n true 2>/dev/null; then \
               sudo -n chown -R \"\$(whoami):\$(whoami)\" \
@@ -110,7 +112,6 @@ jobs:
 
       - name: Ship image to VPS, migrate, restart
         env:
-          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH_BACKEND }}
           IMAGE: ${{ needs.build-and-push.outputs.image }}
           SHA_TAG: ${{ needs.build-and-push.outputs.sha_tag }}
         run: |
