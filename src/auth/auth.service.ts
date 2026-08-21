@@ -140,24 +140,33 @@ export class AuthService {
         expiresIn: this.config.get('JWT_REFRESH_EXPIRES', '7d'),
       },
     );
-    const secure = false;
+    const cookieBase = this.cookieOptions();
     res.cookie('access_token', accessToken, {
-      httpOnly: true,
-      sameSite: 'lax',
-      secure,
+      ...cookieBase,
       maxAge: 15 * 60 * 1000,
     });
     res.cookie('refresh_token', refreshToken, {
-      httpOnly: true,
-      sameSite: 'lax',
-      secure,
+      ...cookieBase,
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
     return { accessToken, refreshToken };
   }
 
+  private cookieOptions() {
+    const secure =
+      this.config.get('COOKIE_SECURE') === 'true' ||
+      this.config.get('NODE_ENV') === 'production';
+    return {
+      httpOnly: true,
+      sameSite: 'lax' as const,
+      secure,
+      path: '/',
+    };
+  }
+
   private clearCookies(res: Response) {
-    res.clearCookie('access_token');
-    res.clearCookie('refresh_token');
+    const cookieBase = this.cookieOptions();
+    res.clearCookie('access_token', cookieBase);
+    res.clearCookie('refresh_token', cookieBase);
   }
 }

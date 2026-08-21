@@ -4,15 +4,15 @@ services:
     container_name: kalki-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_USER: kalki
-      POSTGRES_PASSWORD: kalki
-      POSTGRES_DB: kalki
+      POSTGRES_USER: ${POSTGRES_USER:-kalki}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kalki}
+      POSTGRES_DB: ${POSTGRES_DB:-kalki}
     ports:
-      - "5433:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
     volumes:
       - kalki_pg_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U kalki -d kalki"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-kalki} -d ${POSTGRES_DB:-kalki}"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -22,7 +22,7 @@ services:
     container_name: kalki-redis
     restart: unless-stopped
     ports:
-      - "6380:6379"
+      - "127.0.0.1:${REDIS_PORT:-6380}:6379"
     command: ["redis-server", "--appendonly", "yes"]
     volumes:
       - kalki_redis_data:/data
@@ -31,6 +31,27 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+
+  api:
+    image: ${API_IMAGE:-ghcr.io/prakashraii/kalkiridesharing-backend:latest}
+    container_name: kalki-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql://kalki:kalki@postgres:5432/kalki?schema=public}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      PORT: ${PORT:-3000}
+      NODE_ENV: production
+    ports:
+      - "127.0.0.1:${API_HOST_PORT:-3004}:3000"
+    profiles:
+      - api
 
 volumes:
   kalki_pg_data:
